@@ -71,13 +71,14 @@ HISTFILESIZE=2000
 # Planner
 #------------------------------------------------------------------------------#
 
-export TUXFAN_PLANNER_EXPORT_OPTIONS=\
-$HOME/devel/re-git.lanl.gov/tpp/shared/formats/doe.yaml
 export TUXFAN_PLANNER_DATA_DIRECTORY=\
 $HOME/devel/re-git.lanl.gov/tpp/shared/FY27
-export TUXFAN_PLANNER_DATAFILE=\
+export TUXFAN_PLANNER_DATA_FILE=\
 $HOME/devel/re-git.lanl.gov/tpp/shared/FY27/tpp.yaml
+export TUXFAN_PLANNER_RATES_FILE=\
+$HOME/devel/re-git.lanl.gov/tpp/rates/rates.yaml
 export TUXFAN_PLANNER_PAGER='less -R'
+export TUXFAN_PLANNER_EDITOR='nvim'
 
 
 #------------------------------------------------------------------------------#
