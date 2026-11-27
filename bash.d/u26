@@ -26,7 +26,7 @@ alias ls=eza
 
 . $HOME/.config/bergen/bash.d/themes/bluegreen
 
-extra_pinfo="VM M1-Max (PERSONAL)"
+extra_pinfo="VM M1-Max $FG_GREEN(PERSONAL)"
 
 #------------------------------------------------------------------------------#
 # vim: syntax=sh
