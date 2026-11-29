@@ -27,8 +27,7 @@ arch=`uname -m`
 dist=""
 
 if [ -f /etc/os-release ] ; then
-  dist=`cat /etc/os-release | tr '\n' '%' | \
-    awk -F '%' '{print $6}' | sed 's,ID=,,g'`
+  dist=`(. /etc/os-release && printf '%s\n' "$ID")`
 elif [ "$os" = "Darwin" ]; then
   dist="Darwin"
 fi
@@ -219,8 +218,16 @@ fi
 # Run fixdate on vms.
 #------------------------------------------------------------------------------#
 
-if [[ $host != *darwin* && $host != *cn* && $host != *grac* && $host != *X1* && \
-  $host != *u24* && $host != *u26* && $host != *loft* && $host != *scratch* && \
+if [[ \
+  $host != *darwin* && \
+  $host != *cn* && \
+  $host != *grac* && \
+  $host != *X1* && \
+  $host != *u24* && \
+  $host != *u26* && \
+  $host != f45 && \
+  $host != *loft* && \
+  $host != *scratch* && \
   "$os" == "Linux" && "$(sudo dmidecode | grep Vendor)" == *"Parallels"* ]]; then
   fd=$(nc -vz google.com 443 2>&1)
   if [[ "$fd" == *"succeeded"* ]]; then

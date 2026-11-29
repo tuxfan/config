@@ -28,6 +28,7 @@ TERM eterm-color
 TERM gnome
 TERM gnome-256color
 TERM xterm-ghostty
+TERM ghostty
 TERM jfbterm
 TERM konsole
 TERM kterm
