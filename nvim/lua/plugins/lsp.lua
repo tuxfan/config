@@ -130,7 +130,6 @@ local all_tools = {
   'bash-language-server',
   'bibtex-tidy',
   'clang-format',
-  'cmake-language-server',
   'cmakelang',
   'cmakelint',
   'codelldb',
