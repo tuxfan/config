@@ -7,4 +7,74 @@ if (( $# == 0 )); then
     exit 2
 fi
 
-exec /usr/bin/su -l -- "$admin_user" -c 'exec "$@"' run-admin "$@"
+# Let the target shell load its login profile without su changing directories.
+export TERM=${TERM:-dumb}
+
+# Keep stdin, stdout, and stderr intact for pipelines and redirections.
+if [[ ! -t 0 || ! -t 1 || ! -t 2 ]]; then
+    exec /usr/bin/env -i PATH=/bin:/usr/bin "TERM=$TERM" \
+        /usr/bin/su -- "$admin_user" -l -c 'exec /usr/bin/sudo -- "$@"' run-admin "$@"
+fi
+
+ulimit -c 0
+token=$(/usr/bin/uuidgen) || exit 1
+exec /usr/bin/expect -N -n -- /dev/fd/3 "$admin_user" "$token" "$@" 3<<'EXPECT'
+    set admin_user [lindex $argv 0]
+    set token [lindex $argv 1]
+    set command [lrange $argv 2 end]
+    set su_ready "sucko login $token"
+    set sudo_prompt "sucko sudo $token: "
+
+    spawn -noecho /usr/bin/env -i PATH=/bin:/usr/bin TERM=$env(TERM) /usr/bin/su -- $admin_user -l -c {
+        printf "%s\n" "$1"
+        prompt=$2
+        shift 2
+        exec /usr/bin/sudo -p "$prompt" -- "$@"
+    } run-admin $su_ready $sudo_prompt {*}$command
+
+    set timeout 10
+    log_user 0
+    expect {
+        -re {[Pp]assword: *$} {
+            set tty_mode [exec /bin/stty -g <@stdin 2>@stderr]
+            trap {exec /bin/stty $tty_mode <@stdin 2>@stderr; exit 130} SIGINT
+            trap {exec /bin/stty $tty_mode <@stdin 2>@stderr; exit 143} SIGTERM
+            exec /bin/stty -echo <@stdin 2>@stderr
+            send_user -- $expect_out(buffer)
+            set timeout -1
+            expect_user {
+                -re {([^\r\n]*)\r?\n} {
+                    set password $expect_out(1,string)
+                    unset expect_out
+                }
+                eof {exec /bin/stty $tty_mode <@stdin 2>@stderr; exit 1}
+            }
+            exec /bin/stty $tty_mode <@stdin 2>@stderr
+            trap SIG_DFL {SIGINT SIGTERM}
+            send_user "\n"
+            send -- "$password\r"
+        }
+        -ex "$su_ready\r\n" {}
+        timeout {send_user -- $expect_out(buffer)}
+        eof {
+            send_user -- $expect_out(buffer)
+            exit [lindex [wait] 3]
+        }
+    }
+
+    # A unique prompt keeps the replay tied to sudo authentication.
+    log_user 1
+    interact -o -ex "$su_ready\r\n" {} -ex $sudo_prompt {
+        if {[info exists password]} {
+            send -- "$password\r"
+            unset password
+        } else {
+            send_user "Password for $admin_user (sudo): "
+        }
+    }
+    unset -nocomplain password
+
+    set result [wait]
+    if {[lindex $result 2] != 0 || [llength $result] > 4} {exit 1}
+    exit [lindex $result 3]
+EXPECT
