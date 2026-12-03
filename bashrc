@@ -226,6 +226,7 @@ if [[ \
   $host != *u24* && \
   $host != *u26* && \
   $host != f45 && \
+  $host != f45-m5 && \
   $host != *loft* && \
   $host != *scratch* && \
   "$os" == "Linux" && "$(sudo dmidecode | grep Vendor)" == *"Parallels"* ]]; then
