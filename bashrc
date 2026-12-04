@@ -121,6 +121,7 @@ module load aliases
 
 export EDITOR="vi"
 export SPACK_EDITOR="vi"
+export SPACK_PAGER="less -R"
 
 #------------------------------------------------------------------------------#
 # EZA Colors.
