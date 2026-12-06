@@ -280,8 +280,37 @@ prompt() {
   echo -e "$P_BG_PWD$P_FG_PWD$TOEND" `pwd` "$NEUTRAL"
 }
 
-PROMPT_COMMAND=prompt
-PS1="$P1>$P2>$P3>$P4>$P5>$P6>$P "
+prompt_rail() {
+  printf '\033];%s\007' "${PWD##*/}"
+  printf '╭─ %b %s %b  ' "$P_BG_DATE$P_FG_DATE" "$(date +%H:%M:%S)" "$NEUTRAL"
+  printf '%b %s%b@%b%s %b' "$P_BG_HOST$P_FG_USER" "$USER" "$P_FG_AT" "$P_FG_HOST" "$host" "$NEUTRAL"
+
+  if [[ -n "$extra_pinfo" || -n "${SPACK_ENV:-}" ]]; then
+    printf '  %b' "$P_BG_EXTRA$P_FG_EXTRA"
+    if [[ -n "$extra_pinfo" ]]; then
+      printf ' %b' "$extra_pinfo"
+    fi
+    if [[ -n "${SPACK_ENV:-}" ]]; then
+      printf ' %bSpack ENV: %s' "$P_FG_SPACK" "${SPACK_ENV##*/}"
+    fi
+    printf ' %b' "$NEUTRAL"
+  fi
+
+  printf '\n├─ %b %s %b\n' "$P_BG_PWD$P_FG_PWD" "$(pwd)" "$NEUTRAL"
+}
+
+# Set BASH_PROMPT_STYLE=rail before loading this file to opt in.
+BASH_PROMPT_STYLE=rail
+case "${BASH_PROMPT_STYLE:-classic}" in
+  rail)
+    PROMPT_COMMAND=prompt_rail
+    PS1="╰─› "
+    ;;
+  *)
+    PROMPT_COMMAND=prompt
+    PS1="$P1>$P2>$P3>$P4>$P5>$P6>$P "
+    ;;
+esac
 
 #------------------------------------------------------------------------------#
 # Print info.

@@ -2,13 +2,24 @@
 
 admin_user='l181560'
 
+admin_only=false
+if [[ $1 == -a ]]; then
+    admin_only=true
+    shift
+fi
+
 if (( $# == 0 )); then
-    printf 'Usage: %s command [arguments...]\n' "$0" >&2
+    printf 'Usage: %s [-a] command [arguments...]\n' "$0" >&2
     exit 2
 fi
 
 # Let the target shell load its login profile without su changing directories.
 export TERM=${TERM:-dumb}
+
+if "$admin_only"; then
+    exec /usr/bin/env -i PATH=/bin:/usr/bin "TERM=$TERM" \
+        /usr/bin/su -- "$admin_user" -l -c 'exec "$@"' run-admin "$@"
+fi
 
 # Keep stdin, stdout, and stderr intact for pipelines and redirections.
 if [[ ! -t 0 || ! -t 1 || ! -t 2 ]]; then
