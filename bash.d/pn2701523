@@ -49,7 +49,7 @@ alias ls=eza
 # Prompt colors.
 #------------------------------------------------------------------------------#
 
-. $HOME/.config/bergen/bash.d/themes/celadon
+. $HOME/.config/bergen/bash.d/themes/rainbow
 [ `whoami` == "root" ] && . $HOME/.config/bergen/bash.d/themes/red-orange
 
 extra_pinfo="M5-MAX"
