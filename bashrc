@@ -73,7 +73,7 @@ HISTFILESIZE=2000
 export TUXFAN_PLANNER_DATA_DIRECTORY=\
 $HOME/devel/re-git.lanl.gov/tpp/shared
 export TUXFAN_PLANNER_DATA_FILE=\
-$HOME/devel/re-git.lanl.gov/tpp/shared/fy28/tpp.yaml
+$HOME/devel/re-git.lanl.gov/tpp/shared/fy27/tpp.yaml
 export TUXFAN_PLANNER_RATES_FILE=\
 $HOME/devel/re-git.lanl.gov/tpp/rates/rates.yaml
 export TUXFAN_PLANNER_PAGER='less -R'
