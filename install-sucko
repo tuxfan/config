@@ -1,0 +1,157 @@
+#!/bin/bash -p
+
+set -e
+
+printf 'Admin username (e.g., l181560): ' >&2
+if ! IFS= read -r admin_user || [[ $admin_user != *[![:space:]]* || $admin_user == -* || $admin_user == *[[:cntrl:]]* ]]; then
+    printf 'Enter a valid admin username.\n' >&2
+    exit 1
+fi
+
+printf 'Installation directory [~/.local/bin]: ' >&2
+if ! IFS= read -r install_dir; then
+    printf 'Installation directory prompt was interrupted.\n' >&2
+    exit 1
+fi
+
+install_dir=${install_dir:-"$HOME/.local/bin"}
+case $install_dir in
+    '~')   install_dir=$HOME ;;
+    '~/'*) install_dir=$HOME/${install_dir:2} ;;
+    /*)    ;;
+    *)     install_dir=$PWD/$install_dir ;;
+esac
+
+/bin/mkdir -p -- "$install_dir"
+install_dir=$(cd -- "$install_dir" && pwd -P)
+destination=${install_dir%/}/sucko
+if [[ -e $destination || -L $destination ]]; then
+    printf 'Already exists: %s\n' "$destination" >&2
+    exit 1
+fi
+
+staged=$(/usr/bin/mktemp "${install_dir%/}/.sucko.XXXXXXXX")
+trap '/bin/rm -f -- "$staged"' EXIT
+trap 'exit 130' INT
+trap 'exit 143' TERM
+
+{
+    printf '#!/bin/bash\n\nadmin_user=%q\n' "$admin_user"
+    /bin/cat <<'SUCKO_SCRIPT'
+
+admin_only=false
+if [[ $1 == -a ]]; then
+    admin_only=true
+    shift
+fi
+
+if (( $# == 0 )); then
+    printf 'Usage: %s [-a] command [arguments...]\n' "$0" >&2
+    exit 2
+fi
+
+# Let the target shell load its login profile without su changing directories.
+export TERM=${TERM:-dumb}
+
+if "$admin_only"; then
+    exec /usr/bin/env -i PATH=/bin:/usr/bin "TERM=$TERM" \
+        /usr/bin/su -- "$admin_user" -l -c 'exec "$@"' run-admin "$@"
+fi
+
+# Keep stdin, stdout, and stderr intact for pipelines and redirections.
+if [[ ! -t 0 || ! -t 1 || ! -t 2 ]]; then
+    exec /usr/bin/env -i PATH=/bin:/usr/bin "TERM=$TERM" \
+        /usr/bin/su -- "$admin_user" -l -c 'exec /usr/bin/sudo -- "$@"' run-admin "$@"
+fi
+
+ulimit -c 0
+token=$(/usr/bin/uuidgen) || exit 1
+exec /usr/bin/expect -N -n -- /dev/fd/3 "$admin_user" "$token" "$@" 3<<'EXPECT'
+    set admin_user [lindex $argv 0]
+    set token [lindex $argv 1]
+    set command [lrange $argv 2 end]
+    set su_ready "sucko login $token"
+    set sudo_prompt "sucko sudo $token: "
+
+    spawn -noecho /usr/bin/env -i PATH=/bin:/usr/bin TERM=$env(TERM) /usr/bin/su -- $admin_user -l -c {
+        printf "%s\n" "$1"
+        prompt=$2
+        shift 2
+        exec /usr/bin/sudo -p "$prompt" -- "$@"
+    } run-admin $su_ready $sudo_prompt {*}$command
+
+    set timeout 10
+    log_user 0
+    expect {
+        -re {[Pp]assword: *$} {
+            set tty_mode [exec /bin/stty -g <@stdin 2>@stderr]
+            trap {exec /bin/stty $tty_mode <@stdin 2>@stderr; exit 130} SIGINT
+            trap {exec /bin/stty $tty_mode <@stdin 2>@stderr; exit 143} SIGTERM
+            exec /bin/stty -echo <@stdin 2>@stderr
+            send_user -- $expect_out(buffer)
+            set timeout -1
+            expect_user {
+                -re {([^\r\n]*)\r?\n} {
+                    set password $expect_out(1,string)
+                    unset expect_out
+                }
+                eof {exec /bin/stty $tty_mode <@stdin 2>@stderr; exit 1}
+            }
+            exec /bin/stty $tty_mode <@stdin 2>@stderr
+            trap SIG_DFL {SIGINT SIGTERM}
+            send -- "$password\r"
+        }
+        -ex "$su_ready\r\n" {}
+        timeout {send_user -- $expect_out(buffer)}
+        eof {
+            send_user -- $expect_out(buffer)
+            exit [lindex [wait] 3]
+        }
+    }
+
+    # A unique prompt keeps the replay tied to sudo authentication.
+    while {1} {
+        set replayed 0
+        log_user 1
+        interact -o -ex "$su_ready\r\n" {} -ex $sudo_prompt {
+            if {[info exists password]} {
+                send -- "$password\r"
+                unset password
+                set replayed 1
+                return
+            }
+            send_user "Password for $admin_user (sudo): "
+        }
+        if {!$replayed} {break}
+
+        # The sudo prompt was hidden, so consume only its immediate line ending.
+        set child_closed 0
+        set timeout 1
+        log_user 0
+        expect {
+            -re {^\r*\n} {}
+            -notransfer -re {^\r*[^\r\n]} {}
+            timeout {}
+            eof {
+                send_user -- $expect_out(buffer)
+                set child_closed 1
+            }
+        }
+        if {$child_closed} {break}
+    }
+    unset -nocomplain password
+
+    set result [wait]
+    if {[lindex $result 2] != 0 || [llength $result] > 4} {exit 1}
+    exit [lindex $result 3]
+EXPECT
+SUCKO_SCRIPT
+} > "$staged"
+
+/bin/chmod 755 "$staged"
+/bin/mv -hn -- "$staged" "$destination"
+if [[ -e $staged ]]; then
+    printf 'Already exists: %s\n' "$destination" >&2
+    exit 1
+fi
+printf 'Installed %s\n' "$destination"
