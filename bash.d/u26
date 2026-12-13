@@ -26,7 +26,7 @@ alias ls=eza
 
 . $HOME/.config/bergen/bash.d/themes/lagoon
 
-extra_pinfo="M5 $FG_GREEN'VM'"
+extra_pinfo="M5 $FG_GREEN""VM"
 
 #------------------------------------------------------------------------------#
 # vim: syntax=sh
